@@ -1,0 +1,14 @@
+{
+  "name": "picgo-plugin-yourimageshare",
+  "version": "1.0.0",
+  "description": "PicGo / PicList uploader for YourImageShare: free image and video hosting, no account needed, direct links for Markdown",
+  "main": "index.js",
+  "files": ["index.js", "README.md", "LICENSE"],
+  "keywords": ["picgo", "picgo-gui-plugin", "picgo-plugin", "piclist", "image-hosting", "yourimageshare", "typora", "markdown", "图床"],
+  "homepage": "https://yourimageshare.com/about/api#picgo",
+  "repository": { "type": "git", "url": "git+https://github.com/yourimageshare/yourimageshare.git", "directory": "picgo" },
+  "bugs": { "url": "https://github.com/yourimageshare/yourimageshare/issues" },
+  "author": "YourImageShare",
+  "license": "MIT",
+  "engines": { "node": ">=12" }
+}
