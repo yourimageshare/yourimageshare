@@ -12,6 +12,17 @@ per-package release notes.
 
 ## [Unreleased]
 
+- **Forum plugins 1.3.0 (2026-12-30).** The upload button now works in rich-text
+  editors: SCEditor (the default in MyBB 1.8 and SMF 2.1), TinyMCE, CKEditor 4
+  and 5, Froala and Quill. Before, the upload finished but the image did not
+  reach the post in these editors. Videos are inserted as links. New options
+  `YIS_RICH_EDITORS` (editors without a text box) and `YIS_FORMAT` (`bbcode`,
+  `markdown`, `html`), and new instructions for XenForo, vBulletin, Invision
+  Community and other forums. Installed plugins load the new script by
+  themselves, but a browser that has the old copy can keep it for a long time:
+  update to 1.3.0 (or add `?v=1.3.0` to the script address) so that everyone
+  gets it at once.
+
 - **Forum plugins 1.2.0 (2026-12-30).** New installations upload as `unlisted`
   instead of `private`, so each image in a post links to its YourImageShare
   page. Set `private` to keep the image file only. Installed plugins do not

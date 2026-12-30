@@ -25,5 +25,5 @@ function yis_forumupload_load()
 
 	$context['html_headers'] .= '
 	<script>window.YIS_API_KEY = ' . json_encode($api_key) . '; window.YIS_VISIBILITY = ' . json_encode($visibility) . ';</script>
-	<script src="https://yourimageshare.com/assets/js/forum-upload.js"></script>';
+	<script src="https://yourimageshare.com/assets/js/forum-upload.js?v=1.3.0"></script>';
 }

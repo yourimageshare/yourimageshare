@@ -135,7 +135,8 @@ Setup instructions are in the comments at the top of each file, and on the
 ## Forum plugins
 
 A real "Upload Image" button next to your forum's post editor - each one
-uploads through `/api` and inserts BBCode at your cursor. All six are
+uploads through `/api` and puts the image into the post, in plain text boxes and in the
+rich-text editors SCEditor, TinyMCE, CKEditor, Froala and Quill. All of them are
 configured with your **Upload-only key** (not your main API key), since
 the key renders in every visitor's page source and the upload-only key
 can only upload on your behalf - see [Upload-only key](API.md#upload-only-key).
@@ -144,11 +145,12 @@ can only upload on your behalf - see [Upload-only key](API.md#upload-only-key).
 - [`smf/`](forum-plugins/smf) - a real SMF package ([download](forum-plugins/yourimageshare-smf.zip))
 - [`mybb/`](forum-plugins/mybb) - a real MyBB 1.8 plugin ([download](forum-plugins/yourimageshare-mybb.zip))
 - [`fluxbb/`](forum-plugins/fluxbb), [`punbb/`](forum-plugins/punbb), [`zetaboards/`](forum-plugins/zetaboards) - these three don't have a formal plugin system, so it's a small copy-paste snippet into your template/Admin CP instead
+- [`other-forums/`](forum-plugins/other-forums) - a copy-paste snippet for XenForo, vBulletin, Invision Community and other forums
 
 New installations upload as `unlisted`: each image links to its YourImageShare page, open to
 anyone with the link. Set `private` for the image file only, with no page (the default before 1.2.0).
 
-All six share one underlying widget, [`forum-upload.js`](forum-plugins/forum-upload.js)
+All of them share one underlying widget, [`forum-upload.js`](forum-plugins/forum-upload.js)
 (also served live from `yourimageshare.com/assets/js/forum-upload.js`), so
 fixes/improvements apply everywhere at once. Full setup instructions and
 downloads are also on the [live docs page](https://yourimageshare.com/about/api#forum-plugins).

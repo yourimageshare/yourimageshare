@@ -1,0 +1,40 @@
+# YourImageShare Upload for other forums
+
+For XenForo, vBulletin, Invision Community and other forums that let the
+administrator add HTML to the page head or footer. There is no plugin to
+install: you paste one small snippet.
+
+The button puts the image into the forum's own editor. It is tested with the
+editors SCEditor, TinyMCE, CKEditor 4, CKEditor 5, Froala and Quill, and with
+plain text boxes. We have not tested every forum program itself, so try it in
+one post first.
+
+## Setup
+
+1. Get your Upload-only key: sign in at https://yourimageshare.com, open
+   "My account" > the API tab. It is the second key on that page, separate
+   from your main API key. Use this one here: the snippet is in every
+   visitor's page source, and the upload-only key can only upload. It cannot
+   list or delete your uploads.
+2. In your forum's admin panel, open the page header or footer template (or
+   the setting for custom HTML in the page head).
+3. Paste the snippet below just before </head> or </body> and replace
+   YOUR_UPLOAD_ONLY_KEY with your upload-only key.
+4. Save and open the "new post" page. The button "Upload Image
+   (YourImageShare)" is above the editor.
+
+```html
+<script>window.YIS_API_KEY = "YOUR_UPLOAD_ONLY_KEY";</script>
+<script>window.YIS_VISIBILITY = "unlisted"; /* each image links to its page, open to anyone with the link; "private" = the image only */</script>
+<script>window.YIS_RICH_EDITORS = true; /* also editors that have no text box; remove this line if a button shows in a wrong place */</script>
+<script src="https://yourimageshare.com/assets/js/forum-upload.js?v=1.3.0"></script>
+```
+
+## If the button does not show
+
+- Your forum may block scripts from other websites (Content Security Policy).
+  Allow https://yourimageshare.com for scripts and connections.
+- The page must have an editor: the button shows only on pages where people
+  write.
+
+Full API docs: https://yourimageshare.com/about/api

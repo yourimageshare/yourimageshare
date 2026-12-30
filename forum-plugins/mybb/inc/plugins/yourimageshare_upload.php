@@ -26,7 +26,7 @@ function yourimageshare_upload_inject($contents)
 {
 	$snippet = '
 	<script>window.YIS_API_KEY = ' . json_encode(YIS_FORUMUPLOAD_API_KEY) . '; window.YIS_VISIBILITY = ' . json_encode(YIS_FORUMUPLOAD_VISIBILITY) . ';</script>
-	<script src="https://yourimageshare.com/assets/js/forum-upload.js"></script>
+	<script src="https://yourimageshare.com/assets/js/forum-upload.js?v=1.3.0"></script>
 	</head>';
 
 	$contents = str_replace('</head>', $snippet, $contents, $count);
@@ -48,7 +48,7 @@ function yourimageshare_upload_info()
 		'website'       => 'https://yourimageshare.com/about/api',
 		'author'        => 'YourImageShare',
 		'authorsite'    => 'https://yourimageshare.com',
-		'version'       => '1.2.0',
+		'version'       => '1.3.0',
 		'compatibility' => '18*',
 	);
 }
