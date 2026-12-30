@@ -17,8 +17,8 @@ if (!defined('IN_MYBB')) {
 }
 
 define('YIS_FORUMUPLOAD_API_KEY', 'YOUR_UPLOAD_ONLY_KEY');
-// 'private' (default): the image file only, no YourImageShare page. 'unlisted': also a page for anyone with the link.
-define('YIS_FORUMUPLOAD_VISIBILITY', 'private');
+// 'unlisted' (default since 1.2.0): each image links to its YourImageShare page, open to anyone with the link. 'private': the image file only, no page.
+define('YIS_FORUMUPLOAD_VISIBILITY', 'unlisted');
 
 $plugins->add_hook('pre_output_page', 'yourimageshare_upload_inject');
 
@@ -48,7 +48,7 @@ function yourimageshare_upload_info()
 		'website'       => 'https://yourimageshare.com/about/api',
 		'author'        => 'YourImageShare',
 		'authorsite'    => 'https://yourimageshare.com',
-		'version'       => '1.1.0',
+		'version'       => '1.2.0',
 		'compatibility' => '18*',
 	);
 }

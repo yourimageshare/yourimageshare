@@ -20,8 +20,8 @@ function yis_forumupload_load()
 	global $context;
 
 	$api_key = 'YOUR_UPLOAD_ONLY_KEY';
-	// 'private' (default): the image file only, no YourImageShare page. 'unlisted': also a page for anyone with the link.
-	$visibility = 'private';
+	// 'unlisted' (default since 1.2.0): each image links to its YourImageShare page, open to anyone with the link. 'private': the image file only, no page.
+	$visibility = 'unlisted';
 
 	$context['html_headers'] .= '
 	<script>window.YIS_API_KEY = ' . json_encode($api_key) . '; window.YIS_VISIBILITY = ' . json_encode($visibility) . ';</script>

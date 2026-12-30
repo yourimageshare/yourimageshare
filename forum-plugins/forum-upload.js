@@ -3,7 +3,9 @@
  * https://yourimageshare.com/about/api
  *
  * Adds an "Upload Image" button next to post-editor textareas. On upload,
- * inserts [img]direct-url[/img] BBCode at the cursor position.
+ * inserts [img]direct-url[/img] BBCode at the cursor position. Images that
+ * have a page (visibility "unlisted" or "public") link to that page:
+ * [url=page][img]direct-url[/img][/url].
  *
  * Setup: set your Upload-only key (My account > API tab - the second key
  * on that page, separate from your main API key) before this script loads:
@@ -124,7 +126,7 @@
                 if (!result.ok || result.json.type === 'error') {
                     throw new Error((result.json && result.json.errors) || 'Upload failed.');
                 }
-                insertAtCursor(textarea, formatLink(result.json.data.src, bbcode));
+                insertAtCursor(textarea, formatLink(result.json.data, bbcode));
             })
             .catch(function (err) {
                 alert('YourImageShare upload failed: ' + err.message);
@@ -135,8 +137,11 @@
             });
     }
 
-    function formatLink(url, bbcode) {
-        return bbcode ? '[img]' + url + '[/img]' : url;
+    // a private upload has no page of its own, so it stays a plain image
+    function formatLink(data, bbcode) {
+        if (!bbcode) return data.src;
+        var img = '[img]' + data.src + '[/img]';
+        return uploadVisibility !== 'private' && data.direct ? '[url=' + data.direct + ']' + img + '[/url]' : img;
     }
 
     function insertAtCursor(textarea, text) {

@@ -12,6 +12,11 @@ per-package release notes.
 
 ## [Unreleased]
 
+- **Forum plugins 1.2.0 (2026-12-30).** New installations upload as `unlisted`
+  instead of `private`, so each image in a post links to its YourImageShare
+  page. Set `private` to keep the image file only. Installed plugins do not
+  change. `forum-upload.js` adds the link for `unlisted` and `public` uploads.
+
 - **MCP server 1.1.2: security dependency update.** zod 3.25 -> 4.6.7
   (CVE-2023-54404) and `@modelcontextprotocol/sdk` 1.29 -> 1.32.2, which
   also clears the hono, body-parser, fast-uri and ip-address advisories.

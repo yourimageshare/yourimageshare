@@ -22,7 +22,7 @@ Admin CP feature made for exactly this.
 
 ```html
 <script>window.YIS_API_KEY = "YOUR_UPLOAD_ONLY_KEY";</script>
-<script>window.YIS_VISIBILITY = "private"; /* or "unlisted": also a page for anyone with the link */</script>
+<script>window.YIS_VISIBILITY = "unlisted"; /* each image links to its page, open to anyone with the link; "private" = the image only */</script>
 <script src="https://yourimageshare.com/assets/js/forum-upload.js"></script>
 ```
 
