@@ -19,6 +19,41 @@ built on native `fetch`/`FormData`/`Blob`.
 npm install yourimageshare
 ```
 
+## Command line: `yis`
+
+The package includes a small uploader. Upload a file, get the link, and it is copied to your clipboard:
+
+```bash
+npx yourimageshare shot.png          # no install
+npm install -g yourimageshare        # then just: yis shot.png
+```
+
+```bash
+yis shot.png                          # prints https://yourimageshare.com/ib/AbC123xYz9.png
+yis a.png b.jpg clip.mp4              # one link per line
+cat shot.png | yis                    # from stdin (macOS: pngpaste - | yis)
+yis https://example.com/photo.jpg     # re-host a file from a link
+yis -m shot.png                       # Markdown: ![shot.png](https://...)
+yis -p shot.png                       # the page link instead of the file link
+yis -e 2h shot.png                    # auto-delete after 2 hours (10m, 7d, up to 30d)
+yis --json shot.png                   # full API answer
+```
+
+**No account needed.** Without a key, uploads are unlisted, have lower limits, and `yis` prints a delete link: keep it
+if you may want to remove the file. With a free key from **My account > API**, uploads go into your account,
+can be `--private` or `--public`, can be over 90 MB (sent in pieces automatically), and `yis delete <id>` works:
+
+```bash
+yis login YOUR_KEY                    # saved in ~/.config/yourimageshare/config.json (mode 600)
+YIS_API_KEY=YOUR_KEY yis shot.png     # or per run
+```
+
+Links go to stdout and notes to stderr, so `yis shot.png > link.txt` stays clean. Clipboard: `pbcopy` (macOS),
+`clip` (Windows), `wl-copy` / `xclip` / `xsel` (Linux); `--no-copy` turns it off.
+
+**Typora:** Preferences > Image > Image Uploader > Custom Command: `npx yourimageshare --no-copy`.
+**Flameshot / Spectacle / any tool that runs a command on a file:** `yis --no-copy %f` (or the tool's file placeholder).
+
 ## Usage
 
 ```ts
@@ -70,8 +105,8 @@ console.log(result.src, result.thumb, result.width, result.height, result.duplic
 // a fresh copy even if this exact file is already on your account
 await client.upload(bytes, { filename: 'photo.jpg', allowDuplicate: true });
 
-// let the server download a public link (up to 200 MB)
-await client.uploadFromUrl('https://example.com/photo.jpg');
+// re-host a file that is already online: the server downloads the link itself (up to 200 MB)
+await client.uploadFromUrl('https://example.com/photo.jpg', { title: 'Moved from an old host', tags: ['archive'] });
 ```
 
 ### Visibility, titles and changing an upload
@@ -85,6 +120,19 @@ console.log(result.delete_url); // shown once - keep it if you need it
 const one = await client.get(result.id);
 await client.update(result.id, { visibility: 'public', description: 'Lake at dusk' });
 ```
+
+### Tags
+
+Uploads can carry up to 10 tags, 2-30 characters each, as an array or one comma list. Names are stored lowercase with hyphens (`bug report` becomes `bug-report`). Adult and spam words, bad lengths and tags over 10 are not added: they come back in `tags_refused` (name => reason). Every upload result has `tags`; `update` with `tags` replaces all tags, and `tags: []` clears them. Tags need an API key.
+
+```ts
+const r = await client.upload(bytes, { filename: 'bug.png', tags: ['bug report', 'checkout'] });
+console.log(r.tags, r.tags_refused); // ['bug-report', 'checkout'] undefined
+
+await client.update(r.id, { tags: ['bug-report', 'fixed'] });
+```
+
+From the command line: `yis bug.png --tags "bug report,checkout"`.
 
 ### Error handling
 

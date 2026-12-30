@@ -1,5 +1,5 @@
 const DEFAULT_BASE_URL = 'https://yourimageshare.com/api';
-const SDK_VERSION = '1.1.0';
+const SDK_VERSION = '1.2.0';
 /** Files above this size are sent in pieces (one request can carry at most 100 MB). */
 const CHUNK_THRESHOLD = 90 * 1024 * 1024;
 /** Size of one piece of a chunked upload (the API accepts at most 5 MB). */
@@ -32,6 +32,11 @@ export interface UploadOptions {
   title?: string;
   /** Up to 500 characters. */
   description?: string;
+  /**
+   * Up to 10 tags, 2-30 characters each (an array or one comma list). Names are stored lowercase with hyphens
+   * ("bug report" -> "bug-report"); adult/spam words, bad lengths and tags over 10 come back in `tags_refused`.
+   */
+  tags?: string[] | string;
   /** Called after each piece of a chunked upload (files over 90 MB) with bytes sent so far and the total. */
   onProgress?: (sent: number, total: number) => void;
 }
@@ -44,6 +49,8 @@ export interface UpdateOptions {
   visibility?: Visibility;
   title?: string;
   description?: string;
+  /** Replaces all tags of the upload; `[]` clears them. Same rules as `UploadOptions.tags`. */
+  tags?: string[] | string;
 }
 
 export interface Upload {
@@ -66,6 +73,8 @@ export interface Upload {
   visibility: Visibility;
   title: string | null;
   description: string | null;
+  /** Tags of the upload (lowercase, hyphens), empty if none. */
+  tags: string[];
   expires_at: string | null;
 }
 
@@ -74,6 +83,8 @@ export interface UploadResult extends Upload {
   duplicate: boolean;
   /** New uploads only: a private link that deletes the upload without an API key. Shown once - keep it if you need it. */
   delete_url?: string;
+  /** Only when some tags were not added: name => reason (adult, spam, length, max, banned). */
+  tags_refused?: Record<string, string>;
 }
 
 export interface ListedUpload extends Upload {
@@ -151,6 +162,9 @@ export class YourImageShare {
     }
     if (options.description !== undefined) {
       form.append('description', options.description);
+    }
+    if (options.tags !== undefined) {
+      form.append('tags', Array.isArray(options.tags) ? options.tags.join(',') : options.tags);
     }
     return form;
   }
@@ -235,8 +249,8 @@ export class YourImageShare {
     return (await this.parseJson<{ data: ListedUpload }>(res)).data;
   }
 
-  /** Change the visibility, title or description of one of your uploads (needs the full API key). */
-  async update(id: string, changes: UpdateOptions): Promise<ListedUpload> {
+  /** Change the visibility, title, description or tags of one of your uploads (needs the full API key). */
+  async update(id: string, changes: UpdateOptions): Promise<ListedUpload & { tags_refused?: Record<string, string> }> {
     const headers = new Headers(this.headers());
     headers.set('Content-Type', 'application/json');
     const res = await fetch(`${this.baseUrl}/${encodeURIComponent(id)}`, {
@@ -244,7 +258,7 @@ export class YourImageShare {
       headers,
       body: JSON.stringify(changes),
     });
-    return (await this.parseJson<{ data: ListedUpload }>(res)).data;
+    return (await this.parseJson<{ data: ListedUpload & { tags_refused?: Record<string, string> } }>(res)).data;
   }
 
   /** Delete one of your uploads by id. */

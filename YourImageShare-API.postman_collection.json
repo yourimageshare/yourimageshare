@@ -90,7 +90,7 @@
               "value": "",
               "type": "text",
               "disabled": true,
-              "description": "Instead of uploads: a public http(s) link the server downloads (up to 200 MB)."
+              "description": "Instead of uploads: a public http(s) link the server downloads (up to 200 MB). Use it to re-host an image that is already online (instead of uploads)."
             },
             {
               "key": "upload_id",
@@ -133,6 +133,13 @@
               "type": "text",
               "disabled": true,
               "description": "Up to 500 characters."
+            },
+            {
+              "key": "tags",
+              "value": "screenshot,bug report",
+              "type": "text",
+              "disabled": true,
+              "description": "Optional. Up to 10 tags as a comma list, 2-30 characters each. Refused tags (adult/spam words, length, over 10) come back in data.tags_refused."
             }
           ]
         },
@@ -267,7 +274,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"visibility\": \"public\",\n  \"title\": \"Sunset\"\n}",
+          "raw": "{\n  \"visibility\": \"public\",\n  \"title\": \"Sunset\",\n  \"tags\": [\n    \"sunset\",\n    \"beach\"\n  ]\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -284,7 +291,7 @@
             "{{upload_id}}"
           ]
         },
-        "description": "Change visibility, title or description of one of your uploads (full API key). An empty title/description clears it."
+        "description": "Change visibility, title or description of one of your uploads (full API key). An empty title/description clears it.\n\ntags replaces all tags of the upload (an array or a comma list; [] or \"\" clears them)."
       }
     },
     {

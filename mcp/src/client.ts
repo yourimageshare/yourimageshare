@@ -18,6 +18,7 @@ export interface Upload {
   visibility: Visibility;
   title: string | null;
   description: string | null;
+  tags?: string[];
   expires_at: string | null;
 }
 
@@ -26,6 +27,7 @@ export type Visibility = 'private' | 'unlisted' | 'public';
 export interface UploadResult extends Upload {
   duplicate: boolean;
   delete_url?: string;
+  tags_refused?: Record<string, string>;
 }
 
 export interface ListedUpload extends Upload {
@@ -38,12 +40,21 @@ export interface UploadOptions {
   visibility?: Visibility;
   title?: string;
   description?: string;
+  tags?: string[];
 }
 
 export interface UpdateOptions {
   visibility?: Visibility;
   title?: string;
   description?: string;
+  tags?: string[];
+}
+
+export interface Comparison {
+  id: string;
+  url: string;
+  embed_url: string;
+  embed?: { script?: string; iframe?: string };
 }
 
 export interface ListResult {
@@ -103,6 +114,7 @@ export class YourImageShareClient {
     if (options.visibility) form.append('visibility', options.visibility);
     if (options.title !== undefined) form.append('title', options.title);
     if (options.description !== undefined) form.append('description', options.description);
+    if (options.tags !== undefined) form.append('tags', options.tags.join(','));
     const res = await fetch(this.baseUrl, { method: 'POST', headers: this.headers(), body: form });
     const body = await this.parse<{ data: UploadResult }>(res);
     return body.data;
@@ -165,13 +177,25 @@ export class YourImageShareClient {
     return (await this.parse<{ data: ListedUpload }>(res)).data;
   }
 
-  async update(id: string, changes: UpdateOptions): Promise<ListedUpload> {
+  async update(id: string, changes: UpdateOptions): Promise<ListedUpload & { tags_refused?: Record<string, string> }> {
     const res = await fetch(`${this.baseUrl}/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: { ...(this.headers() as Record<string, string>), 'Content-Type': 'application/json' },
       body: JSON.stringify(changes),
     });
-    return (await this.parse<{ data: ListedUpload }>(res)).data;
+    return (await this.parse<{ data: ListedUpload & { tags_refused?: Record<string, string> } }>(res)).data;
+  }
+
+  /** POST /api/compare: a before/after slider page of two of your image uploads. */
+  async compare(fields: { before: string; after: string; title?: string; labelBefore?: string; labelAfter?: string }): Promise<Comparison> {
+    const form = new FormData();
+    form.append('before', fields.before);
+    form.append('after', fields.after);
+    if (fields.title !== undefined) form.append('title', fields.title);
+    if (fields.labelBefore !== undefined) form.append('label_before', fields.labelBefore);
+    if (fields.labelAfter !== undefined) form.append('label_after', fields.labelAfter);
+    const res = await fetch(`${this.baseUrl}/compare`, { method: 'POST', headers: this.headers(), body: form });
+    return this.parse<Comparison>(res);
   }
 
   async delete(id: string): Promise<void> {

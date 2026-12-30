@@ -72,8 +72,17 @@ WebP thumbnail), `width`, `height`, `size`, `locked`, `expires_at` and
 
 Also optional: `visibility` (`unlisted` by default - file and page for
 anyone with the link; `private` - file only, no page for others; `public` -
-listed), `title` (90 characters) and `description` (500). New uploads return
-a one-time `delete_url`.
+listed), `title` (90 characters), `description` (500) and `tags` (up to 10,
+2-30 characters each, stored lowercase with hyphens; refused ones come back in
+`tags_refused` as name => reason). Results carry `tags`. New uploads return a
+one-time `delete_url`.
+
+### `upload_from_url`
+
+Re-host an image or video that is already online: requires `url` (a public
+http(s) link, up to 200 MB) and takes the same options as `upload_image`. The
+YourImageShare server downloads the file itself, so nothing passes through the
+conversation. Same result as `upload_image`.
 
 ### `get_upload`
 
@@ -82,8 +91,16 @@ title and description.
 
 ### `update_upload`
 
-Requires `id`, plus any of `visibility`, `title`, `description`. Only what
-you pass changes; an empty string clears a title or description.
+Requires `id`, plus any of `visibility`, `title`, `description`, `tags`. Only
+what you pass changes; an empty string clears a title or description, and
+`tags` replaces all tags (`[]` clears them).
+
+### `create_comparison`
+
+Requires `before` and `after` (two image upload ids from your account);
+optional `title` (120 characters), `labelBefore` and `labelAfter` (40 each).
+Returns `url` (a page with a before/after drag slider), `embed_url` and
+`embed_html` for embedding the slider on a website.
 
 ### `list_uploads`
 

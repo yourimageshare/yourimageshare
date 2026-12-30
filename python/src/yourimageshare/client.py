@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import os
 import secrets
-from dataclasses import dataclass, fields
-from typing import Any, BinaryIO, Callable, List, Optional, Union
+from dataclasses import dataclass, field, fields
+from typing import Any, BinaryIO, Callable, Dict, List, Optional, Sequence, Union
 
 import requests
 
 DEFAULT_BASE_URL = "https://yourimageshare.com/api"
-SDK_VERSION = "1.1.0"
+SDK_VERSION = "1.2.0"
 # Files above this size are sent in pieces (one request can carry at most 100 MB).
 CHUNK_THRESHOLD = 90 * 1024 * 1024
 # Size of one piece of a chunked upload (the API accepts at most 5 MB).
@@ -56,10 +56,14 @@ class UploadResult:
     visibility: str = "unlisted"
     title: Optional[str] = None
     description: Optional[str] = None
+    #: Tags of the upload (lowercase, hyphens), empty if none.
+    tags: List[str] = field(default_factory=list)
     #: True if your account had already uploaded this exact file and that upload was returned.
     duplicate: bool = False
     #: New uploads only: a private link that deletes the upload without an API key. Shown once.
     delete_url: Optional[str] = None
+    #: Only when some tags were not added: name -> reason (adult, spam, length, max, banned).
+    tags_refused: Optional[Dict[str, str]] = None
 
 
 @dataclass
@@ -79,6 +83,10 @@ class ListedUpload:
     locked: bool = False
     visibility: str = "unlisted"
     description: Optional[str] = None
+    #: Tags of the upload (lowercase, hyphens), empty if none.
+    tags: List[str] = field(default_factory=list)
+    #: Only from update(): tags that were not added, name -> reason.
+    tags_refused: Optional[Dict[str, str]] = None
 
 
 @dataclass
@@ -144,6 +152,7 @@ class YourImageShare:
         visibility: Optional[str] = None,
         title: Optional[str] = None,
         description: Optional[str] = None,
+        tags: Union[Sequence[str], str, None] = None,
     ) -> dict:
         data: dict[str, Any] = {}
         if expires_in is not None:
@@ -156,6 +165,8 @@ class YourImageShare:
             data["title"] = title
         if description is not None:
             data["description"] = description
+        if tags is not None:
+            data["tags"] = tags if isinstance(tags, str) else ",".join(tags)
         return data
 
     def upload(
@@ -168,6 +179,7 @@ class YourImageShare:
         visibility: Optional[str] = None,
         title: Optional[str] = None,
         description: Optional[str] = None,
+        tags: Union[Sequence[str], str, None] = None,
         on_progress: Optional[Callable[[int, int], None]] = None,
     ) -> UploadResult:
         """Upload a file (up to 200 MB).
@@ -185,8 +197,12 @@ class YourImageShare:
         others) or "public" (listed and indexable). ``title`` up to 90
         characters, ``description`` up to 500. New uploads carry a one-time
         ``delete_url``.
+
+        ``tags``: up to 10, 2-30 characters each (a list or one comma string),
+        stored lowercase with hyphens; refused ones come back in
+        ``tags_refused``. Tags need an API key.
         """
-        data = self._fields(expires_in, allow_duplicate, visibility, title, description)
+        data = self._fields(expires_in, allow_duplicate, visibility, title, description, tags)
 
         opened = None
         try:
@@ -215,9 +231,10 @@ class YourImageShare:
         visibility: Optional[str] = None,
         title: Optional[str] = None,
         description: Optional[str] = None,
+        tags: Union[Sequence[str], str, None] = None,
     ) -> UploadResult:
-        """Upload from a public http(s) link: the server downloads the file itself (up to 200 MB)."""
-        data = self._fields(expires_in, allow_duplicate, visibility, title, description)
+        """Re-host a file that is already online: the server downloads the public http(s) link itself (up to 200 MB)."""
+        data = self._fields(expires_in, allow_duplicate, visibility, title, description, tags)
         data["url"] = url
         return self._post_upload(data, timeout=max(self.timeout, 180))
 
@@ -268,12 +285,16 @@ class YourImageShare:
         visibility: Optional[str] = None,
         title: Optional[str] = None,
         description: Optional[str] = None,
+        tags: Union[Sequence[str], str, None] = None,
     ) -> ListedUpload:
-        """Change the visibility, title or description of one of your uploads (needs the full API key).
+        """Change the visibility, title, description or tags of one of your uploads (needs the full API key).
 
         Only the arguments you pass are changed; an empty string clears a title/description.
+        ``tags`` replaces all tags of the upload; ``[]`` clears them. Refused tags are in ``tags_refused``.
         """
         changes = {k: v for k, v in (("visibility", visibility), ("title", title), ("description", description)) if v is not None}
+        if tags is not None:
+            changes["tags"] = tags if isinstance(tags, str) else list(tags)
         response = self._session.patch(f"{self.base_url}/{upload_id}", json=changes, timeout=self.timeout)
         return _build(ListedUpload, self._parse(response)["data"])
 

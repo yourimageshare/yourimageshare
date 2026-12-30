@@ -5,8 +5,8 @@ plugins, and screenshot tool configs) are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 Each SDK also has its own version, tracked in its `package.json`/
-`pyproject.toml` (currently `yourimageshare` JS SDK 1.1.0, `yourimageshare`
-Python SDK 1.1.0, `yourimageshare-mcp` 1.1.2, `yourimageshare-discord-bot`
+`pyproject.toml` (currently `yourimageshare` JS SDK 1.2.0, `yourimageshare`
+Python SDK 1.2.0, Ruby gem 1.2.0, `yourimageshare-mcp` 1.2.0, `yourimageshare-discord-bot`
 0.1.0) - this log covers the repo as a whole rather than duplicating
 per-package release notes.
 
@@ -16,6 +16,22 @@ per-package release notes.
   instead of `private`, so each image in a post links to its YourImageShare
   page. Set `private` to keep the image file only. Installed plugins do not
   change. `forum-upload.js` adds the link for `unlisted` and `public` uploads.
+
+- **Tags everywhere + `upload_from_url` (2026-12-20).** The API already took
+  `tags` on `POST /api` and `PATCH /api/{id}` and returned `tags` /
+  `tags_refused`; now documented in API.md, openapi.yaml (1.1.0) and the
+  Postman collection, and supported by every SDK: JS 1.2.0 (`tags` option,
+  `yis --tags`), Python 1.2.0, Ruby 1.2.0 (`tags:` keyword) and the MCP server
+  1.2.0, which also gets an `upload_from_url` tool (re-host a file that is
+  already online; same options as `upload_image`) and a `create_comparison`
+  tool (before/after slider of two uploads, `POST /api/compare`). The hosted MCP server at
+  /mcp (1.1.0) has the same tools; tags need an API key there.
+
+- **JS SDK 1.2.0: `yis` command-line uploader** (`npx yourimageshare shot.png`, or `npm i -g yourimageshare` then `yis`).
+  Files, several at once, stdin, links; prints the link and copies it; `-m` Markdown, `-p` page link, `-e 2h` auto-delete,
+  `--json`. Works without a key (unlisted, delete link printed) through the keyless upload endpoint; with a key
+  (`yis login`, `YIS_API_KEY`) into your account, `--private` / `--public`, chunked uploads over 90 MB, `yis delete`.
+  No new dependencies.
 
 - **MCP server 1.1.2: security dependency update.** zod 3.25 -> 4.6.7
   (CVE-2023-54404) and `@modelcontextprotocol/sdk` 1.29 -> 1.32.2, which

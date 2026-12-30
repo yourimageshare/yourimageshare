@@ -65,7 +65,8 @@ print(result.src, result.thumb, result.width, result.height, result.duplicate)
 client.upload("photo.jpg", allow_duplicate=True)
 
 # let the server download a public link (up to 200 MB)
-client.upload_from_url("https://example.com/photo.jpg")
+# re-host a file that is already online: the server downloads the link itself (up to 200 MB)
+client.upload_from_url("https://example.com/photo.jpg", title="Moved from an old host", tags=["archive"])
 ```
 
 ### Visibility, titles and changing an upload
@@ -78,6 +79,17 @@ print(result.delete_url)  # shown once - keep it if you need it
 
 one = client.get(result.id)
 client.update(result.id, visibility="public", description="Lake at dusk")
+```
+
+### Tags
+
+Uploads can carry up to 10 tags, 2-30 characters each (a list or one comma string). Names are stored lowercase with hyphens (`bug report` becomes `bug-report`). Adult and spam words, bad lengths and tags over 10 are not added: they come back in `tags_refused` (name -> reason). Every result has `tags`; `update(..., tags=[...])` replaces all tags and `tags=[]` clears them. Tags need an API key.
+
+```python
+r = client.upload("bug.png", tags=["bug report", "checkout"])
+print(r.tags, r.tags_refused)  # ['bug-report', 'checkout'] None
+
+client.update(r.id, tags=["bug-report", "fixed"])
 ```
 
 ### Error handling

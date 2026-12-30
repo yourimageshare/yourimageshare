@@ -30,32 +30,34 @@ module YourImageShare
     # allow_duplicate: true to store a new copy. Files over 90 MB are sent in
     # 5 MB pieces automatically; the block, if given, is called with
     # (bytes_sent, total) after each piece.
-    def upload(file_path, expires_in: nil, allow_duplicate: false, visibility: nil, title: nil, description: nil, &on_progress)
+    # tags: up to 10, 2-30 characters each (an Array or one comma String),
+    # stored lowercase with hyphens; refused ones come back in tags_refused.
+    def upload(file_path, expires_in: nil, allow_duplicate: false, visibility: nil, title: nil, description: nil, tags: nil, &on_progress)
       File.open(file_path, "rb") do |f|
         upload_io(f, File.basename(file_path), expires_in: expires_in, allow_duplicate: allow_duplicate,
-                                             visibility: visibility, title: title, description: description, &on_progress)
+                                             visibility: visibility, title: title, description: description, tags: tags, &on_progress)
       end
     end
 
     # Uploads from any IO-like object (must respond to #read). filename
     # should include a real extension so the server can infer content type.
-    def upload_io(io, filename, expires_in: nil, allow_duplicate: false, visibility: nil, title: nil, description: nil, &on_progress)
+    def upload_io(io, filename, expires_in: nil, allow_duplicate: false, visibility: nil, title: nil, description: nil, tags: nil, &on_progress)
       size = io_size(io)
       if size && size > CHUNK_THRESHOLD
         upload_id = send_chunks(io, size, &on_progress)
         return post_upload([["upload_id", upload_id], ["filename", filename]], expires_in, allow_duplicate,
-                           visibility, title, description)
+                           visibility, title, description, tags)
       end
 
       # Net::HTTP streams IO form values in chunks rather than buffering
       # the whole file into memory.
-      post_upload([["uploads", io, { filename: filename }]], expires_in, allow_duplicate, visibility, title, description)
+      post_upload([["uploads", io, { filename: filename }]], expires_in, allow_duplicate, visibility, title, description, tags)
     end
 
-    # Uploads from a public http(s) link: the server downloads the file
-    # itself (up to 200 MB).
-    def upload_url(url, expires_in: nil, allow_duplicate: false, visibility: nil, title: nil, description: nil)
-      post_upload([["url", url]], expires_in, allow_duplicate, visibility, title, description)
+    # Re-hosts a file that is already online: the server downloads the public
+    # http(s) link itself (up to 200 MB).
+    def upload_url(url, expires_in: nil, allow_duplicate: false, visibility: nil, title: nil, description: nil, tags: nil)
+      post_upload([["url", url]], expires_in, allow_duplicate, visibility, title, description, tags)
     end
 
     # One of your uploads (needs the full API key).
@@ -66,11 +68,12 @@ module YourImageShare
       ListedUpload.from_json(execute(uri, request)["data"] || {})
     end
 
-    # Changes the visibility ("private", "unlisted", "public"), title or
-    # description of one of your uploads (needs the full API key). Only the
-    # arguments you pass change; an empty string clears a title/description.
-    def update(id, visibility: nil, title: nil, description: nil)
-      changes = { visibility: visibility, title: title, description: description }.compact
+    # Changes the visibility ("private", "unlisted", "public"), title,
+    # description or tags of one of your uploads (needs the full API key).
+    # Only the arguments you pass change; an empty string clears a
+    # title/description, and tags replaces all tags ([] clears them).
+    def update(id, visibility: nil, title: nil, description: nil, tags: nil)
+      changes = { visibility: visibility, title: title, description: description, tags: tags }.compact
       uri = URI("#{@base_url.chomp("/")}/#{URI.encode_www_form_component(id)}")
       request = Net::HTTP::Patch.new(uri)
       set_common_headers(request)
@@ -103,7 +106,7 @@ module YourImageShare
 
     private
 
-    def post_upload(form, expires_in, allow_duplicate, visibility = nil, title = nil, description = nil)
+    def post_upload(form, expires_in, allow_duplicate, visibility = nil, title = nil, description = nil, tags = nil)
       uri = URI(@base_url)
       request = Net::HTTP::Post.new(uri)
       set_common_headers(request)
@@ -112,6 +115,7 @@ module YourImageShare
       form << ["visibility", visibility.to_s] if visibility
       form << ["title", title] unless title.nil?
       form << ["description", description] unless description.nil?
+      form << ["tags", tags.is_a?(Array) ? tags.join(",") : tags.to_s] unless tags.nil?
       request.set_form(form, "multipart/form-data")
 
       body = execute(uri, request, [@timeout, 180].max)

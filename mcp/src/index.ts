@@ -22,7 +22,7 @@ const client = new YourImageShareClient(apiKey ?? '', process.env.YIS_BASE_URL ?
 const server = new McpServer({
   name: 'yourimageshare',
   title: 'YourImageShare',
-  version: '1.1.2',
+  version: '1.2.0',
   description:
     'Upload, list, and delete images and videos on YourImageShare (free hosting, 200MB limit, no account required for end viewers) and get back a shareable link.',
   websiteUrl: 'https://yourimageshare.com',
@@ -30,7 +30,7 @@ const server = new McpServer({
 
 /** Only the fields declared in the output schemas: MCP clients reject structured content with fields the
  *  schema doesn't list, so a field the API adds later must not reach them unannounced. */
-const LINK_FIELDS = ['id', 'type', 'path', 'src', 'direct', 'thumb', 'width', 'height', 'size', 'locked', 'visibility', 'title', 'description', 'expires_at'] as const;
+const LINK_FIELDS = ['id', 'type', 'path', 'src', 'direct', 'thumb', 'width', 'height', 'size', 'locked', 'visibility', 'title', 'description', 'tags', 'expires_at'] as const;
 function pick(item: Record<string, unknown>, extra: string[]) {
   const out: Record<string, unknown> = {};
   for (const key of [...LINK_FIELDS, ...extra]) {
@@ -53,6 +53,18 @@ const visibilityInput = z
   .describe(
     'unlisted (default): file and page work for anyone with the link, not listed. private: file only - the page link sends everyone but the owner to the file. public: listed on the site and indexable.',
   );
+
+const tagsInput = z
+  .array(z.string().min(2).max(30))
+  .max(10)
+  .optional()
+  .describe(
+    'Up to 10 tags, 2-30 characters each (e.g. ["screenshot", "bug report"]); stored lowercase with hyphens (bug-report). Adult and spam words, bad lengths and tags over 10 are refused and listed in `tags_refused`. Needs an API key.',
+  );
+const tagsRefusedOutput = z
+  .record(z.string(), z.string())
+  .optional()
+  .describe('Only when some tags were not added: name => reason (adult, spam, length, max, banned).');
 
 const uploadFields = {
   id: z.string().describe('Unique identifier for this upload. Pass to delete_upload to remove it.'),
@@ -77,6 +89,7 @@ const uploadFields = {
     .describe('private: file only, no page for others. unlisted: file and page work for anyone with the link. public: listed on the site.'),
   title: z.string().nullable().optional().describe('Title, or null.'),
   description: z.string().nullable().optional().describe('Description, or null.'),
+  tags: z.array(z.string()).optional().describe('Tags of the upload (lowercase, hyphens), empty if none.'),
   expires_at: z.string().nullable().describe('ISO 8601 auto-delete timestamp, or null if the upload never expires.'),
 };
 
@@ -105,6 +118,7 @@ server.registerTool(
       visibility: visibilityInput,
       title: z.string().max(90).optional().describe('Title shown on the upload page (up to 90 characters).'),
       description: z.string().max(500).optional().describe('Description (up to 500 characters).'),
+      tags: tagsInput,
       expiresIn: z
         .number()
         .int()
@@ -120,6 +134,7 @@ server.registerTool(
         .string()
         .optional()
         .describe('New uploads only: a private link that deletes the upload without an API key. Shown once - give it to the user if they may want it.'),
+      tags_refused: tagsRefusedOutput,
     },
     annotations: {
       title: 'Upload an image or video',
@@ -129,7 +144,7 @@ server.registerTool(
       openWorldHint: true,
     },
   },
-  async ({ path, base64, filename, url, expiresIn, allowDuplicate, visibility, title, description }) => {
+  async ({ path, base64, filename, url, expiresIn, allowDuplicate, visibility, title, description, tags }) => {
     try {
       let blob: Blob;
       let name: string;
@@ -137,7 +152,7 @@ server.registerTool(
       if ([path, base64, url].filter((v) => v !== undefined).length > 1) {
         return { content: [{ type: 'text', text: 'Error: provide only one of `path`, `base64` or `url`.' }], isError: true };
       } else if (url) {
-        const result = pick({ ...(await client.uploadFromUrl(url, { expiresIn, allowDuplicate, visibility, title, description })) }, ['duplicate', 'delete_url']);
+        const result = pick({ ...(await client.uploadFromUrl(url, { expiresIn, allowDuplicate, visibility, title, description, tags })) }, ['tags_refused', 'duplicate', 'delete_url']);
         return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }], structuredContent: result };
       } else if (path) {
         const buffer = await readFile(path);
@@ -153,7 +168,7 @@ server.registerTool(
         return { content: [{ type: 'text', text: 'Error: provide `path`, `base64` + `filename`, or `url`.' }], isError: true };
       }
 
-      const result = pick({ ...(await client.upload(blob, name, { expiresIn, allowDuplicate, visibility, title, description })) }, ['duplicate', 'delete_url']);
+      const result = pick({ ...(await client.upload(blob, name, { expiresIn, allowDuplicate, visibility, title, description, tags })) }, ['tags_refused', 'duplicate', 'delete_url']);
       return {
         content: [
           {
@@ -163,6 +178,76 @@ server.registerTool(
         ],
         structuredContent: result,
       };
+    } catch (err) {
+      return errorResult(err);
+    }
+  },
+);
+
+server.registerTool(
+  'upload_from_url',
+  {
+    title: 'Re-host an image or video from a link',
+    description:
+      'Copy an image or video that is already online (a public http(s) link, up to 200MB) to YourImageShare and get your ' +
+      'own permanent links - for example to move pictures off a host or chat app that may delete them, or to give an AI ' +
+      'agent a stable link. The server downloads the file itself, so nothing passes through the conversation. Same ' +
+      'options and result as upload_image (`src` = direct file link, `direct` = page link).',
+    inputSchema: {
+      url: z.string().url().describe('Public http(s) link to an image or video (up to 200MB). Links to web pages, not files, are refused.'),
+      allowDuplicate: z.boolean().optional().describe('Store a new copy even if this account already uploaded the exact same file.'),
+      visibility: visibilityInput,
+      title: z.string().max(90).optional().describe('Title shown on the upload page (up to 90 characters).'),
+      description: z.string().max(500).optional().describe('Description (up to 500 characters).'),
+      tags: tagsInput,
+      expiresIn: z.number().int().min(60).max(2592000).optional().describe('Auto-delete after this many seconds (60 to 2,592,000 = 30 days). Omit for a permanent upload.'),
+    },
+    outputSchema: {
+      ...uploadFields,
+      duplicate: z.boolean().optional().describe('True if this exact file was already on your account and that upload was returned.'),
+      delete_url: z.string().optional().describe('New uploads only: a private link that deletes the upload without an API key. Shown once.'),
+      tags_refused: tagsRefusedOutput,
+    },
+    annotations: { title: 'Re-host an image or video from a link', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  async ({ url, expiresIn, allowDuplicate, visibility, title, description, tags }) => {
+    try {
+      const result = pick({ ...(await client.uploadFromUrl(url, { expiresIn, allowDuplicate, visibility, title, description, tags })) }, ['tags_refused', 'duplicate', 'delete_url']);
+      return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }], structuredContent: result };
+    } catch (err) {
+      return errorResult(err);
+    }
+  },
+);
+
+server.registerTool(
+  'create_comparison',
+  {
+    title: 'Make a before/after slider',
+    description:
+      'Make a before/after comparison of two of your image uploads: a page with a drag slider (`url`, /c/{id}) that can also be ' +
+      'embedded on any website (`embed_html`, or an iframe of `embed_url`). Good for edits, retouching, redesigns or bug fixes. ' +
+      'Upload both images first (upload_image or upload_from_url) and pass their ids. Videos and password-protected images cannot be used.',
+    inputSchema: {
+      before: z.string().describe('Upload id of the "before" image (one of your uploads).'),
+      after: z.string().describe('Upload id of the "after" image (must differ from `before`).'),
+      title: z.string().max(120).optional().describe('Title of the comparison page (up to 120 characters).'),
+      labelBefore: z.string().max(40).optional().describe('Slider label for the before side (default "Before").'),
+      labelAfter: z.string().max(40).optional().describe('Slider label for the after side (default "After").'),
+    },
+    outputSchema: {
+      id: z.string(),
+      url: z.string().describe('The comparison page with the slider - give this to the user.'),
+      embed_url: z.string().describe('Iframe source for embedding the slider.'),
+      embed_html: z.string().describe('Ready-made embed code (blockquote + script) for a website.'),
+    },
+    annotations: { title: 'Make a before/after slider', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  async ({ before, after, title, labelBefore, labelAfter }) => {
+    try {
+      const c = await client.compare({ before, after, title, labelBefore, labelAfter });
+      const result = { id: c.id, url: c.url, embed_url: c.embed_url, embed_html: c.embed?.script ?? '' };
+      return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }], structuredContent: result };
     } catch (err) {
       return errorResult(err);
     }
@@ -242,23 +327,24 @@ server.registerTool(
   {
     title: 'Change an upload',
     description:
-      'Change the visibility, title or description of one of your uploads. Only the fields you pass change; an ' +
-      'empty string clears a title or description. Making an upload public lists it on the site.',
+      'Change the visibility, title, description or tags of one of your uploads. Only the fields you pass change; an ' +
+      'empty string clears a title or description, and `tags` replaces all tags (an empty array clears them). Making an upload public lists it on the site.',
     inputSchema: {
       id: z.string().describe('The upload id (from upload_image or list_uploads).'),
       visibility: visibilityInput,
       title: z.string().max(90).optional().describe('New title (up to 90 characters); empty string clears it.'),
       description: z.string().max(500).optional().describe('New description (up to 500 characters); empty string clears it.'),
+      tags: tagsInput.describe('New tags: replaces all tags of the upload; [] clears them. Up to 10, 2-30 characters each.'),
     },
-    outputSchema: oneUploadOutput,
+    outputSchema: { ...oneUploadOutput, tags_refused: tagsRefusedOutput },
     annotations: { title: 'Change an upload', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
-  async ({ id, visibility, title, description }) => {
-    if (visibility === undefined && title === undefined && description === undefined) {
-      return { content: [{ type: 'text', text: 'Error: pass at least one of `visibility`, `title`, `description`.' }], isError: true };
+  async ({ id, visibility, title, description, tags }) => {
+    if (visibility === undefined && title === undefined && description === undefined && tags === undefined) {
+      return { content: [{ type: 'text', text: 'Error: pass at least one of `visibility`, `title`, `description`, `tags`.' }], isError: true };
     }
     try {
-      const result = pick({ ...(await client.update(id, { visibility, title, description })) }, ['created_at']);
+      const result = pick({ ...(await client.update(id, { visibility, title, description, tags })) }, ['created_at', 'tags_refused']);
       return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }], structuredContent: result };
     } catch (err) {
       return errorResult(err);

@@ -5,7 +5,7 @@ info:
     for the human-readable docs and API.md in this repo for the full reference.
 
     '
-  version: '1.0'
+  version: 1.1.0
   contact:
     name: YourImageShare
     url: https://yourimageshare.com/contact
@@ -78,6 +78,13 @@ paths:
                 description: &id006
                   type: string
                   maxLength: 500
+                tags:
+                  type: string
+                  example: screenshot,bug report
+                  description: Up to 10 tags as a comma list (tags[]=a&tags[]=b also works), 2-30 characters each; names are
+                    stored lowercase with hyphens (bug-report). Adult and spam words, names that are too short or too long
+                    and tags over 10 are refused and listed in tags_refused. On PATCH, tags replaces all tags of the upload
+                    and an empty value clears them.
               description: 'Send one of: "uploads" (a file, up to 100MB), "url" (a link, up to 200MB) or "upload_id" (pieces
                 sent to POST /chunk, up to 200MB).'
       responses:
@@ -217,6 +224,20 @@ paths:
                 visibility: *id004
                 title: *id005
                 description: *id006
+                tags:
+                  oneOf:
+                  - type: array
+                    items:
+                      type: string
+                    maxItems: 10
+                  - type: string
+                  example:
+                  - screenshot
+                  - bug report
+                  description: Up to 10 tags as an array or a comma list, 2-30 characters each; names are stored lowercase
+                    with hyphens (bug-report). Adult and spam words, names that are too short or too long and tags over 10
+                    are refused and listed in tags_refused. On PATCH, tags replaces all tags of the upload and an empty value
+                    clears them.
           application/json:
             schema: *id007
       responses:
@@ -381,11 +402,26 @@ components:
         description:
           type: string
           nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+          description: Tags of the upload (lowercase, hyphens), empty if none.
+          example:
+          - screenshot
+          - bug-report
         delete_url:
           type: string
           format: uri
           description: 'Upload response only (new uploads, not duplicates): a private link that deletes the upload without
             an API key. Shown once.'
+        tags_refused:
+          type: object
+          additionalProperties:
+            type: string
+          example:
+            x: length
+          description: 'Only present when some tags were not added: name => reason (adult, spam, length, max, banned).'
       required:
       - id
       - type

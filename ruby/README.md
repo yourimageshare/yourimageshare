@@ -61,7 +61,8 @@ puts result.src, result.thumb, result.width, result.duplicate
 client.upload("photo.jpg", allow_duplicate: true)
 
 # let the server download a public link (up to 200 MB)
-client.upload_url("https://example.com/photo.jpg")
+# re-host a file that is already online (the server downloads it, up to 200 MB)
+client.upload_url("https://example.com/photo.jpg", title: "Moved from an old host", tags: ["archive"])
 ```
 
 ### Visibility, titles and changing an upload
@@ -74,6 +75,17 @@ puts result.delete_url # shown once - keep it if you need it
 
 one = client.get(result.id)
 client.update(result.id, visibility: "public", description: "Lake at dusk")
+```
+
+### Tags
+
+Uploads can carry up to 10 tags, 2-30 characters each (an Array or one comma String). Names are stored lowercase with hyphens (`bug report` becomes `bug-report`). Adult and spam words, bad lengths and tags over 10 are not added: they come back in `tags_refused` (name => reason). Every result has `tags`; `update(id, tags: [...])` replaces all tags and `tags: []` clears them. Tags need an API key.
+
+```ruby
+r = client.upload("bug.png", tags: ["bug report", "checkout"])
+p r.tags, r.tags_refused # ["bug-report", "checkout"], nil
+
+client.update(r.id, tags: ["bug-report", "fixed"])
 ```
 
 ### Error handling

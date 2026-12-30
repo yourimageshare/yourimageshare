@@ -91,7 +91,7 @@ of three ways:
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `uploads` | file | one of these three | The file itself (multipart/form-data), up to 100 MB - the most a single request can carry. |
-| `url` | string | | A public http(s) link to an image or video. We download it ourselves, up to 200 MB. |
+| `url` | string | | A public http(s) link to an image or video. We download it ourselves, up to 200 MB - use it to re-host a file that is already online. |
 | `upload_id` | string | | A file sent in pieces to `POST /api/chunk` beforehand (32 hex characters), up to 200 MB. See [Large files](#large-files-post-apichunk). |
 | `filename` | string | no | With `upload_id`: the original file name (used for the file type check and shown on the upload's page). |
 | `expires_in` | integer | no | Auto-delete this upload after this many seconds (60 to 2,592,000, i.e. 1 minute to 30 days). Omit for a normal, permanent upload. |
@@ -99,6 +99,7 @@ of three ways:
 | `visibility` | string | no | `unlisted` (default): the file and its page work for anyone with the link, but it isn't listed anywhere. `private`: file only - the page link sends everyone but you straight to the file (no comments, reactions or ads). `public`: listed on the site and indexable. |
 | `title` | string | no | Up to 90 characters. Shown on the upload's page. |
 | `description` | string | no | Up to 500 characters. |
+| `tags` | string | no | Up to 10 tags as a comma list (`tags=screenshot,bug report`; `tags[]=a&tags[]=b` also works), 2-30 characters each. Names are stored lowercase with hyphens (`bug-report`). Adult and spam words, bad lengths and tags over 10 are not added: see `tags_refused`. |
 
 Accepted types: JPEG, PNG, GIF, WebP, AVIF, BMP, TIFF and HEIC/HEIF images;
 MP4, WebM, AVI, MOV, M4V, MKV, MPEG, WMV, FLV and 3GP video. HEIC/HEIF and
@@ -127,6 +128,7 @@ Response - `200 OK`:
     "visibility": "unlisted",
     "title": null,
     "description": null,
+    "tags": ["screenshot", "bug-report"],
     "expires_at": null,
     "duplicate": false,
     "delete_url": "https://yourimageshare.com/delete#iV3x...k9"
@@ -147,6 +149,8 @@ Response - `200 OK`:
 | `locked` | `true` if the upload is password-protected. |
 | `visibility` | `private`, `unlisted` or `public` (see the request field above). |
 | `title`, `description` | As set, or `null`. Text goes through the same moderation as the website. |
+| `tags` | The upload's tags (lowercase, hyphens), or `[]`. |
+| `tags_refused` | Only present when some requested tags were not added: an object of name => reason (`adult`, `spam`, `length`, `max`, `banned`). The upload itself still succeeds. |
 | `delete_url` | New uploads only: a private link that deletes this upload without an API key. It is shown once (only a hash is stored) - keep it if you need it. Not returned for duplicates. |
 | `expires_at` | ISO 8601 timestamp this upload will be auto-deleted at, or `null` if it doesn't expire. |
 | `duplicate` | `true` if this account had already uploaded the exact same file: the existing upload is returned and nothing new is stored (it doesn't count as a new file, but the request still counts toward rate limits). Not applied to expiring uploads or with `allow_duplicate=1`. |
@@ -180,14 +184,20 @@ list below. `404` if there's no such upload on your account.
 
 ### PATCH /api/{id} - Change an upload
 
-Changes the visibility, title or description of one of your uploads (full
-API key). Send any of `visibility`, `title`, `description` as form fields
-or JSON; an empty `title`/`description` clears it. Answers with the
-updated upload, like `GET /api/{id}`.
+Changes the visibility, title, description or tags of one of your uploads
+(full API key). Send any of `visibility`, `title`, `description`, `tags` as
+form fields or JSON; an empty `title`/`description` clears it. `tags` (a
+comma list, or an array in JSON) replaces all tags of the upload, and an
+empty value clears them; refused tags come back in `tags_refused`. Answers
+with the updated upload, like `GET /api/{id}`.
 
 ```bash
 curl -X PATCH https://yourimageshare.com/api/aB3xY9qRz1 \
   -H "X-API-Key: YOUR_API_KEY" -d visibility=public -d title="Sunset"
+
+curl -X PATCH https://yourimageshare.com/api/aB3xY9qRz1 \
+  -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" \
+  -d '{"tags": ["sunset", "beach"]}'
 ```
 
 ### GET /api - List your uploads
@@ -352,6 +362,12 @@ curl "https://yourimageshare.com/api" \
   -H "X-API-Key: YOUR_API_KEY" \
   -F "uploads=@/path/to/photo.jpg" \
   -F "expires_in=3600"
+
+# Re-host an image that is already online, with tags
+curl "https://yourimageshare.com/api" \
+  -H "X-API-Key: YOUR_API_KEY" \
+  --form-string "url=https://example.com/photo.jpg" \
+  --form-string "tags=archive,screenshot"
 
 # List uploads
 curl "https://yourimageshare.com/api" -H "X-API-Key: YOUR_API_KEY"
